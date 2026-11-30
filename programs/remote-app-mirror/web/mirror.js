@@ -1,6 +1,7 @@
 const img=document.querySelector('#frame'), focus=document.querySelector('#focus'), viewport=document.querySelector('main');
 const keyboardToggle=document.querySelector('#keyboard-toggle'),keyboardPanel=document.querySelector('#keyboard-panel'),appText=document.querySelector('#app-text');
 const keyboardClose=document.querySelector('#keyboard-close'),fitButton=document.querySelector('#fit-app');
+const scrollTopButton=document.querySelector('#scroll-top'),scrollUpButton=document.querySelector('#scroll-up'),scrollDownButton=document.querySelector('#scroll-down');
 let busy=false,last='',zoom=1,panX=0,panY=0,touchGesture=null,lastFrameSize='';
 const activePointers=new Map(),MIN_ZOOM=1,MAX_ZOOM=6,MOVE_THRESHOLD=5;
 
@@ -15,6 +16,9 @@ refresh();setInterval(refresh,450);
 window.addEventListener('resize',()=>{zoom=1;panX=0;panY=0;applyTransform();});
 
 function send(data){return fetch('/input',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)}).catch(()=>null);}
+// Send wheel input over the app's content area near the top, avoiding the
+// embedded native map WebView that can consume scrolls at the center of a page.
+function scrollApp(dy,dx=0){send({kind:'scroll',x:.5,y:.12,dx,dy});}
 async function clearFocusedField(){
   const response=await send({kind:'clear'});
   if(response?.ok)return;
@@ -31,7 +35,14 @@ keyboardToggle.addEventListener('click',()=>{
 keyboardClose.addEventListener('click',()=>{
   keyboardPanel.hidden=true;keyboardToggle.setAttribute('aria-expanded','false');keyboardToggle.focus();
 });
-fitButton.addEventListener('click',()=>{zoom=1;panX=0;panY=0;applyTransform();});
+fitButton.addEventListener('click',()=>{
+  zoom=1;panX=0;panY=0;applyTransform();
+  scrollApp(-10000);
+  fitButton.textContent='Fitted to top';setTimeout(()=>fitButton.textContent='Fit + top',900);
+});
+scrollTopButton.addEventListener('click',()=>scrollApp(-10000));
+scrollUpButton.addEventListener('click',()=>scrollApp(-600));
+scrollDownButton.addEventListener('click',()=>scrollApp(600));
 keyboardPanel.addEventListener('submit',e=>{
   e.preventDefault();const value=appText.value;
   if(value)send({kind:'text',text:value});else clearFocusedField();
@@ -72,21 +83,22 @@ function updatePinch(){
   const mid=midpoint(a,b),nextZoom=Math.max(MIN_ZOOM,Math.min(MAX_ZOOM,pinch.zoom*distance(a,b)/pinch.distance));
   zoomAround(nextZoom,pinch.zoom,pinch.panX,pinch.panY,pinch.mid,mid);
 }
-img.addEventListener('pointerdown',e=>{
-  e.preventDefault();img.setPointerCapture(e.pointerId);
+viewport.addEventListener('pointerdown',e=>{
+  if(e.target instanceof Element&&e.target.closest('[data-mirror-control]'))return;
+  e.preventDefault();viewport.setPointerCapture(e.pointerId);
   if(activePointers.size===0)touchGesture={moved:false,pinch:null};
   activePointers.set(e.pointerId,{x:e.clientX,y:e.clientY,startX:e.clientX,startY:e.clientY,button:e.button,pointerType:e.pointerType});
   if(activePointers.size===2)beginPinch();
 });
-img.addEventListener('pointermove',e=>{
+viewport.addEventListener('pointermove',e=>{
   const point=activePointers.get(e.pointerId);if(!point)return;
   const dx=e.clientX-point.x,dy=e.clientY-point.y;point.x=e.clientX;point.y=e.clientY;
   if(activePointers.size>=2){if(!touchGesture.pinch)beginPinch();updatePinch();return;}
   if(!touchGesture.moved&&Math.hypot(e.clientX-point.startX,e.clientY-point.startY)>MOVE_THRESHOLD)touchGesture.moved=true;
   if(!touchGesture.moved)return;
   if(point.pointerType==='touch'&&zoom<=1.001){
-    // At fit-to-window size, a finger swipe scrolls the live app window.
-    send({kind:'scroll',x:.5,y:.5,dx:-dx,dy:-dy});
+    // A finger swipe anywhere outside the controls scrolls the live app.
+    scrollApp(-dy,-dx);
   }else{
     // Pinch to enlarge the captured window, then drag the enlarged frame.
     panX+=dx;panY+=dy;applyTransform();
@@ -104,23 +116,25 @@ function finishPointer(e){
   activePointers.delete(e.pointerId);
   if(activePointers.size===0)touchGesture=null;
 }
-img.addEventListener('pointerup',e=>{e.preventDefault();finishPointer(e);});
-img.addEventListener('pointercancel',e=>{activePointers.delete(e.pointerId);if(activePointers.size===0)touchGesture=null;});
+viewport.addEventListener('pointerup',e=>{e.preventDefault();finishPointer(e);});
+viewport.addEventListener('pointercancel',e=>{activePointers.delete(e.pointerId);if(activePointers.size===0)touchGesture=null;});
 
 // TV remotes send directional keys rather than wheel events. Forward vertical
 // navigation as scroll while leaving the on-screen text keyboard alone.
-document.addEventListener('keydown',e=>{
-  if(!keyboardPanel.hidden||![document.body,document.documentElement,img,focus,keyboardToggle,fitButton].includes(document.activeElement))return;
-  const scrollBy={ArrowDown:90,ArrowUp:-90,PageDown:600,PageUp:-600,Home:-10000,End:10000,' ':600}[e.key];
+window.addEventListener('keydown',e=>{
+  if(!keyboardPanel.hidden)return;
+  if(e.target instanceof HTMLInputElement||e.target instanceof HTMLTextAreaElement||e.target?.isContentEditable)return;
+  const key=e.key||({40:'ArrowDown',38:'ArrowUp',34:'PageDown',33:'PageUp',36:'Home',35:'End'}[e.keyCode]||'');
+  const scrollBy={ArrowDown:90,Down:90,ArrowUp:-90,Up:-90,PageDown:600,PageUp:-600,Home:-10000,End:10000,' ':600,Spacebar:600}[key];
   if(scrollBy===undefined)return;
-  e.preventDefault();e.stopPropagation();send({kind:'scroll',x:.5,y:.5,dx:0,dy:scrollBy});
+  e.preventDefault();e.stopPropagation();scrollApp(scrollBy);
 },{capture:true});
 
 document.addEventListener('wheel',e=>{
-  const r=img.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)return;
+  const r=viewport.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)return;
   e.preventDefault();
   if(e.ctrlKey){const next=Math.max(MIN_ZOOM,Math.min(MAX_ZOOM,zoom*Math.exp(-e.deltaY*.002)));zoomAround(next,zoom,panX,panY,{x:e.clientX,y:e.clientY},{x:e.clientX,y:e.clientY});}
-  else send({kind:'scroll',...pos(e),dx:e.deltaX,dy:e.deltaY});
+  else scrollApp(e.deltaY,e.deltaX);
 },{capture:true,passive:false});
 
 focus.addEventListener('keydown',e=>{const keys={Backspace:'backspace',Enter:'enter',Tab:'tab',Escape:'escape',ArrowUp:'up',ArrowDown:'down',ArrowLeft:'left',ArrowRight:'right',Delete:'delete'};if(keys[e.key]){e.preventDefault();send({kind:'key',key:keys[e.key],mods:{shift:e.shiftKey,ctrl:e.ctrlKey,alt:e.altKey,meta:e.metaKey}});}});

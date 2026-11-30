@@ -11,9 +11,14 @@
   <main>
     <img id="frame" alt="Mirrored app window" tabindex="0">
     <textarea id="focus" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea>
-    <button id="fit-app" type="button" aria-label="Fit the whole app window">Fit app</button>
-    <button id="keyboard-toggle" type="button" aria-expanded="false">⌨ TV keyboard</button>
-    <form id="keyboard-panel" hidden>
+    <button id="fit-app" type="button" data-mirror-control aria-label="Fit the app window and scroll the app to the top">Fit + top</button>
+    <button id="keyboard-toggle" type="button" data-mirror-control aria-expanded="false">⌨ TV keyboard</button>
+    <nav id="app-scroll-controls" data-mirror-control aria-label="Scroll the app window">
+      <button id="scroll-top" type="button" aria-label="Scroll app to top" title="Scroll app to top">Top</button>
+      <button id="scroll-up" type="button" aria-label="Scroll app up" title="Scroll app up">▲</button>
+      <button id="scroll-down" type="button" aria-label="Scroll app down" title="Scroll app down">▼</button>
+    </nav>
+    <form id="keyboard-panel" data-mirror-control hidden>
       <label for="app-text">Type into the focused app field</label>
       <input id="app-text" type="text" inputmode="text" enterkeyhint="send" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Enter text for the app">
       <button type="submit">Send</button>
