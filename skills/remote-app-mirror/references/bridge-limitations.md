@@ -1,6 +1,7 @@
 # Bridge limitations
 
-- The bridge captures one application window. It does not mirror other windows or the full desktop.
-- Browser taps map through the current zoom and pan transform to normalized coordinates in the selected window. Browser drag pans the image; it does not drag controls inside the app. Pinch zoom is limited to 1×–6×, and pan stays bounded so part of the image remains visible.
-- Moving or resizing the app window during a session can make input coordinates stale. Restart the bridge after moving or resizing the window.
+- The bridge captures one application window, including its current full size. It does not mirror other windows or the full desktop. It refreshes the selected window's bounds while running so resizing or relaunching the app does not leave a stale crop or stale input coordinates.
+- The page fits the complete captured window to the browser viewport. Browser zoom changes that fit on the device; it does not resize the app window itself. Use **Fit app** to clear mirror zoom/pan. If the app window changes dimensions, the mirror returns to fit view automatically.
+- At fit view, phone/tablet finger swipes and TV remote arrow/Page keys scroll the app window. Pinch zooms the captured image; dragging while zoomed pans that image. Browser taps still map through the current transform to the selected app window.
 - Text is forwarded as Unicode keystrokes. IME composition, secure input fields, global shortcuts, clipboard transfer, file dialogs, and multi-window workflows are not guaranteed; use the app locally for those cases.
+- Some TV browsers do not open their on-screen keyboard for the bridge's hidden input. Tap the app's text field in the mirror, then use **TV keyboard** and type into the visible browser field; **Send** appends nonempty text to the focused app field. Submitting an empty browser field selects and deletes the focused app field's contents. Refresh the mirror page after a bridge update so it loads the current scrolling and sizing behavior.

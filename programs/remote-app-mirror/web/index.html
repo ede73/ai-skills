@@ -11,6 +11,15 @@
   <main>
     <img id="frame" alt="Mirrored app window" tabindex="0">
     <textarea id="focus" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea>
+    <button id="fit-app" type="button" aria-label="Fit the whole app window">Fit app</button>
+    <button id="keyboard-toggle" type="button" aria-expanded="false">⌨ TV keyboard</button>
+    <form id="keyboard-panel" hidden>
+      <label for="app-text">Type into the focused app field</label>
+      <input id="app-text" type="text" inputmode="text" enterkeyhint="send" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Enter text for the app">
+      <button type="submit">Send</button>
+      <button id="keyboard-close" type="button">Close</button>
+      <p>Tap a text box in the mirrored app first, then type here.</p>
+    </form>
   </main>
 </body>
 </html>
