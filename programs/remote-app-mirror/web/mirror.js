@@ -19,6 +19,14 @@ function send(data){return fetch('/input',{method:'POST',headers:{'Content-Type'
 // Send wheel input over the app's content area near the top, avoiding the
 // embedded native map WebView that can consume scrolls at the center of a page.
 function scrollApp(dy,dx=0){send({kind:'scroll',x:.5,y:.12,dx,dy});}
+async function scrollAppToTop(){
+  // Quartz ignores extremely large wheel deltas. Send bounded steps so Top
+  // works at any position and across the app's nested scroll containers.
+  for(let step=0;step<20;step++){
+    const response=await send({kind:'scroll',x:.5,y:.12,dx:0,dy:-600});
+    if(!response?.ok)return;
+  }
+}
 async function clearFocusedField(){
   const response=await send({kind:'clear'});
   if(response?.ok)return;
@@ -37,12 +45,12 @@ keyboardClose.addEventListener('click',()=>{
 });
 fitButton.addEventListener('click',()=>{
   zoom=1;panX=0;panY=0;applyTransform();
-  scrollApp(-10000);
-  fitButton.textContent='Fitted to top';setTimeout(()=>fitButton.textContent='Fit + top',900);
+  scrollAppToTop();
+  fitButton.textContent='Full window';setTimeout(()=>fitButton.textContent='Fit full window',1200);
 });
-scrollTopButton.addEventListener('click',()=>scrollApp(-10000));
-scrollUpButton.addEventListener('click',()=>scrollApp(-600));
-scrollDownButton.addEventListener('click',()=>scrollApp(600));
+scrollTopButton.addEventListener('click',scrollAppToTop);
+scrollUpButton.addEventListener('click',()=>scrollApp(-360));
+scrollDownButton.addEventListener('click',()=>scrollApp(360));
 keyboardPanel.addEventListener('submit',e=>{
   e.preventDefault();const value=appText.value;
   if(value)send({kind:'text',text:value});else clearFocusedField();
