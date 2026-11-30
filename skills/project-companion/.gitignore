@@ -1,0 +1,3 @@
+rust/target/
+**/docs/evidence/*.png
+**/docs/screenshots/*.png

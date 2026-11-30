@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Project Companion</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="rail">
+      <div class="brand-mark">PC</div>
+      <div class="rail-heading">PROJECTS</div>
+      <button id="server-stats-button" class="server-stats-button" type="button" aria-label="Open server stats" title="Open server stats"><span aria-hidden="true">▤</span><span class="server-stats-label">Server stats</span></button>
+      <button id="reconnect-all" class="reconnect-all-button" type="button">↻ Reconnect all chats</button>
+      <div id="reconnect-all-status" class="reconnect-all-status" role="status" aria-live="polite">Queue a reconnect request for every registered chat.</div>
+      <nav id="project-list" class="project-list" aria-label="Registered projects"></nav>
+      <div class="rail-footer"><span class="local-dot"></span><span>LAN service</span></div>
+    </aside>
+    <main class="main-panel">
+      <header class="topbar">
+        <div class="context">
+          <div class="eyebrow" id="session-label">NO PROJECT REGISTERED</div>
+          <div class="project-title-row"><h1 id="project-title">Project Companion</h1><span id="branch-chip" class="chip">Waiting for a project</span><span id="mcp-status" class="mcp-status" aria-live="polite"></span></div>
+        </div>
+        <button class="quiet-button" id="refresh-button" type="button" title="Refresh project files">↻ <span>Refresh</span></button>
+      </header>
+      <nav class="tabs" id="tabs" aria-label="Project sections">
+        <button class="tab active" data-tab="architecture">Architecture</button>
+        <button class="tab" data-tab="design">UI Design</button>
+        <button class="tab" data-tab="todo">TODO</button>
+        <button class="tab" data-tab="guidance">Guidance</button>
+        <button class="tab" data-tab="mcp-stats">MCP Stats</button>
+      </nav>
+      <section class="view active" id="view-architecture"></section>
+      <section class="view" id="view-design"></section>
+      <section class="view" id="view-todo"></section>
+      <section class="view" id="view-guidance"></section>
+      <section class="view" id="view-mcp-stats"></section>
+      <section class="view" id="view-stats"></section>
+    </main>
+  </div>
+  <div id="lightbox" class="lightbox hidden" role="dialog" aria-modal="true"><button id="lightbox-close" class="lightbox-close" aria-label="Close">×</button><div class="annotation-stage"><img id="lightbox-image" alt="Expanded UI screenshot"><canvas id="annotation-canvas" aria-label="Draw a red mark on the screenshot"></canvas></div><div id="lightbox-caption"></div><div class="annotation-tools"><div class="annotation-toolbar"><span id="annotation-mode-hint">Pinch to zoom. Turn on drawing to mark an area.</span><div class="annotation-buttons"><button id="annotation-mode-toggle" class="tiny-button" type="button" aria-pressed="false">Draw annotation</button><button id="clear-annotation" class="tiny-button" type="button">Clear marks</button></div></div><textarea id="annotation-note" class="text-area annotation-note" placeholder="Describe what concerns you about this area…"></textarea><div class="annotation-actions"><span class="project-meta">The note includes this screenshot and marked area.</span><button id="send-annotation" class="primary-button" type="button">Send UI feedback</button></div></div></div>
+  <div id="toast" class="toast" role="status"></div>
+  <script src="app.js"></script>
+</body>
+</html>
