@@ -3,7 +3,9 @@ const keyboardToggle=document.querySelector('#keyboard-toggle'),keyboardPanel=do
 const keyboardClose=document.querySelector('#keyboard-close'),fitButton=document.querySelector('#fit-app');
 const scrollTopButton=document.querySelector('#scroll-top'),scrollUpButton=document.querySelector('#scroll-up'),scrollDownButton=document.querySelector('#scroll-down');
 let busy=false,last='',zoom=1,panX=0,panY=0,touchGesture=null,lastFrameSize='';
+const touchInputDevice=window.matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>0;
 const activePointers=new Map(),MIN_ZOOM=1,MAX_ZOOM=6,MOVE_THRESHOLD=5;
+function shouldFocusTextCapture(pointerType){return !touchInputDevice&&pointerType!=='touch';}
 
 function refresh(){if(!busy){busy=true;img.src='/frame.jpg?'+Date.now();}}
 img.onload=()=>{
@@ -118,7 +120,11 @@ function finishPointer(e){
   if(activePointers.size===1&&!touchGesture.moved){
     const r=img.getBoundingClientRect();
     if(e.clientX>=r.left&&e.clientX<=r.right&&e.clientY>=r.top&&e.clientY<=r.bottom){
-      focus.focus({preventScroll:true});const p=pos(e),button=point.button;send({kind:'down',...p,button});send({kind:'up',...p,button});
+      // Focusing this hidden input opens the mobile browser's software keyboard.
+      // The mirrored window is only an image, so text entry on touch devices is
+      // explicit through the visible Keyboard control instead.
+      if(shouldFocusTextCapture(point.pointerType))focus.focus({preventScroll:true});
+      const p=pos(e),button=point.button;send({kind:'down',...p,button});send({kind:'up',...p,button});
     }
   }
   activePointers.delete(e.pointerId);
