@@ -35,7 +35,7 @@ sync_instruction() {
 <!-- resource-coordinator:start -->
 ## Shared physical resource coordination
 
-Use `$resource-coordinator` only before sustained work that occupies a user-declared shared physical device or equipment. Never register or reserve Gradle builds, build scripts, generic CPU/RAM, or general machine capacity; builds proceed without resource leases unless the user explicitly identifies a particular build capacity and asks to coordinate it. Release physical-resource reservations as soon as active use stops; never renew while waiting for approval or between tasks. Quick one-shot ADB operations—including pairing/status checks, app installs, file pushes/pulls, and screenshots—must run immediately without checking or waiting on device leases.
+Use `$resource-coordinator` only before sustained work that occupies a user-declared shared physical device or equipment. Never register or reserve Gradle builds, build scripts, generic CPU/RAM, or general machine capacity; builds proceed without resource leases. The coordinator CLI rejects these resource definitions. Release physical-resource reservations as soon as active use stops; never renew while waiting for approval or between tasks. Quick one-shot ADB operations—including pairing/status checks, app installs, file pushes/pulls, and screenshots—must run immediately without checking or waiting on device leases.
 <!-- resource-coordinator:end -->
 EOF
   )"

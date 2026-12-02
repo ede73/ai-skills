@@ -123,6 +123,17 @@ def command_register(args: argparse.Namespace) -> None:
     resource_id = validate_id(args.id)
     if args.capacity < 1:
         raise ValueError("Capacity must be at least one unit")
+    definition = " ".join((resource_id, args.name, args.description)).lower()
+    prohibited_compute = re.search(
+        r"\b(gradle|build(?:s|ing)?|compile(?:r|rs)?|cpu|ram)\b|"
+        r"\bmachine\s+capacity\b|\bmemory[- ](?:heavy|capacity|slot)\b",
+        definition,
+    )
+    if prohibited_compute:
+        raise ValueError(
+            "Build and generic machine-capacity reservations are disabled; "
+            "register user-declared physical devices or equipment instead"
+        )
     with locked_state() as (state, _changed):
         current_use = used_capacity(state, resource_id)
         if args.capacity < current_use:

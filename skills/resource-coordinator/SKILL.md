@@ -9,7 +9,7 @@ metadata:
 
 Coordinate access to user-declared physical resources shared by Codex, Claude, and other local agent chats. Resource names and types come from the user's current inventory; do not assume a fixed device list.
 
-Builds are not shared resources. Never register or reserve Gradle builds, build scripts, general CPU/RAM, or generic machine capacity based on an agent's estimate or an old inventory entry. Run builds without a coordinator lease unless the user explicitly identifies a particular machine/build capacity as a shared resource and asks to coordinate it. Do not recreate the removed `heavy-build` resource.
+Builds are not shared resources. Never register or reserve Gradle builds, build scripts, general CPU/RAM, or generic machine capacity based on an agent's estimate or an old inventory entry. Run builds without a coordinator lease. The coordinator CLI rejects build and generic compute-capacity resource definitions, including stale attempts to recreate `heavy-build`.
 
 ## One-shot operations: run immediately
 
