@@ -1,0 +1,4 @@
+interface:
+  display_name: "Resource Coordinator"
+  short_description: "Coordinate user-declared shared physical resources"
+  default_prompt: "Use $resource-coordinator for sustained use of user-declared shared devices or equipment. Builds are not shared resources."
