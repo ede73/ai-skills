@@ -1,6 +1,6 @@
 ---
 name: remote-app-mirror
-description: Mirror and interact with a running app window through a browser. Use when someone wants to view and control an app remotely.
+description: Mirror the complete, live-sized window of a running app through a browser, with phone swipe and TV remote scrolling. Use when someone wants to view and control an app remotely.
 ---
 
 # Remote app mirror
@@ -10,12 +10,12 @@ Mirror one running app window to a browser. The bundled bridge captures the sele
 ## Workflow
 
 1. Identify the running app window the user wants to mirror. Use the bundled window list when needed; if the match is ambiguous, ask which window to use.
-2. Run the skill launcher at `scripts/mirror.py`. It invokes the shared program in `programs/remote-app-mirror/`. Do not launch another copy of the app.
-3. Give the user the URL printed by the bridge. Browser taps, text, and scroll input are forwarded to the app. On touch devices, pinch zooms and one-finger drag pans; taps map through the zoom and pan transform to the correct app coordinates.
+2. Run the bundled `scripts/mirror.py` for the selected window. It refreshes the selected window's bounds while running, so resizing or relaunching the app remains visible. Do not launch another copy of the app.
+3. Give the user the URL printed by the bridge. The complete window is fitted to the browser viewport. Browser taps, text, and scroll input are forwarded to the app. At fit size, phone swipes and TV remote arrow/Page keys scroll the app; visible Top/Up/Down controls provide the same actions, and Top scrolls in bounded steps. Pinch zooms the captured window and drag pans while zoomed; **Fit full window** resets mirror zoom and returns the app to the top. Touching the mirrored image does not focus the hidden text-capture field, so it will not summon the phone keyboard on unrelated taps. Use **TV keyboard** to open its visible input when typing; submitting nonempty text appends it to the focused app field, while submitting empty text clears that field. Since the app is mirrored as an image, the bridge cannot tell which app control is a text box and cannot automatically open a keyboard only for those controls.
 
 ## Start the bridge
 
-Use the skill launcher from its installed folder; it resolves the shared program in the `ai-skills` checkout:
+Use the bundled script from this skill's directory:
 
 ```sh
 python3 "<skill-directory>/scripts/mirror.py" --list-windows

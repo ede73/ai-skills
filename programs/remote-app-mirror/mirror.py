@@ -11,6 +11,7 @@ import socket
 import subprocess
 import tempfile
 import threading
+import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -41,6 +42,7 @@ class QuartzInput:
         self.cg.CGEventCreateMouseEvent.argtypes = [ctypes.c_void_p, ctypes.c_uint32, self.Point, ctypes.c_uint32]
         self.cg.CGEventCreateKeyboardEvent.restype = ctypes.c_void_p
         self.cg.CGEventCreateKeyboardEvent.argtypes = [ctypes.c_void_p, ctypes.c_uint16, ctypes.c_bool]
+        self.cg.CGEventSetFlags.argtypes = [ctypes.c_void_p, ctypes.c_uint64]
         self.cg.CGEventKeyboardSetUnicodeString.argtypes = [ctypes.c_void_p, ctypes.c_ulong, ctypes.POINTER(ctypes.c_uint16)]
         self.cg.CGEventCreateScrollWheelEvent.restype = ctypes.c_void_p
         self.cg.CGEventCreateScrollWheelEvent.argtypes = [ctypes.c_void_p, ctypes.c_uint32, ctypes.c_uint32, ctypes.c_int32, ctypes.c_int32, ctypes.c_int32]
@@ -76,18 +78,71 @@ class QuartzInput:
         for down in (True, False):
             self.post(self.cg.CGEventCreateKeyboardEvent(None, code, down))
 
+    def clear_text(self):
+        # Select the focused field's contents with Command+A, then delete them.
+        for down in (True, False):
+            event = self.cg.CGEventCreateKeyboardEvent(None, 0, down)  # A
+            self.cg.CGEventSetFlags(event, 1 << 20)  # kCGEventFlagMaskCommand
+            self.post(event)
+        self.key("backspace")
+
     def scroll(self, dx: float, dy: float):
-        event = self.cg.CGEventCreateScrollWheelEvent(None, 0, 2, int(-dy / 30), int(-dx / 30), 0)
+        # Browser and touch deltas are pixels; preserve their movement instead
+        # of reducing them to a handful of mouse-wheel line steps.
+        event = self.cg.CGEventCreateScrollWheelEvent(None, 1, 2, int(-dy), int(-dx), 0)
         self.post(event)
 
 
 class MirrorHandler(BaseHTTPRequestHandler):
     window: dict
+    window_owner: str
+    window_title: str
+    window_selector: str
+    last_window_check = 0.0
     input: QuartzInput
     lock = threading.Lock()
+    window_lock = threading.Lock()
+    window_check_interval = 0.25
 
     def log_message(self, *_args):
         pass
+
+    @classmethod
+    def current_window(cls) -> dict | None:
+        """Refresh the selected window's live bounds, including after resize or relaunch."""
+        now = time.monotonic()
+        with cls.window_lock:
+            if now - cls.last_window_check < cls.window_check_interval:
+                return cls.window
+            cls.last_window_check = now
+            try:
+                windows = run_window_list()
+            except (OSError, subprocess.CalledProcessError, json.JSONDecodeError):
+                return cls.window
+
+            same_app = [
+                item for item in windows
+                if item["owner"].casefold() == cls.window_owner.casefold()
+            ]
+            exact_title = [
+                item for item in same_app
+                if item["title"].casefold() == cls.window_title.casefold()
+            ]
+            candidates = exact_title or [
+                item for item in same_app
+                if cls.window_selector in item["title"].casefold()
+            ]
+            if len(candidates) == 1 and candidates[0]["width"] > 0 and candidates[0]["height"] > 0:
+                cls.window = candidates[0]
+            elif candidates:
+                same_id = [item for item in candidates if item["id"] == cls.window.get("id")]
+                if len(same_id) == 1:
+                    cls.window = same_id[0]
+                else:
+                    return None
+            else:
+                return None
+            return cls.window
 
     def do_GET(self):
         if self.path in ("/", "/index.html"):
@@ -97,9 +152,12 @@ class MirrorHandler(BaseHTTPRequestHandler):
         elif self.path == "/mirror.js":
             self.send_asset(JAVASCRIPT, "text/javascript; charset=utf-8")
         elif self.path.startswith("/frame.jpg"):
+            window = self.current_window()
+            if window is None:
+                self.send_error(503, "The selected app window is not available."); return
             with self.lock, tempfile.TemporaryDirectory(prefix="mac-window-mirror-") as tmp:
                 target = Path(tmp) / "frame.jpg"
-                result = subprocess.run(["/usr/sbin/screencapture", "-x", "-o", "-l", str(self.window["id"]), "-t", "jpg", str(target)], capture_output=True)
+                result = subprocess.run(["/usr/sbin/screencapture", "-x", "-o", "-l", str(window["id"]), "-t", "jpg", str(target)], capture_output=True)
                 if result.returncode or not target.exists():
                     self.send_error(503, "Window capture failed. Grant Screen Recording permission and restart the bridge."); return
                 data = target.read_bytes()
@@ -130,14 +188,19 @@ class MirrorHandler(BaseHTTPRequestHandler):
             nx, ny = float(data.get("x", .5)), float(data.get("y", .5))
             if not 0 <= nx <= 1 or not 0 <= ny <= 1:
                 self.send_error(400, "Input must stay inside the selected window."); return
-            x = float(self.window["x"]) + nx * float(self.window["width"])
-            y = float(self.window["y"]) + ny * float(self.window["height"])
+            window = self.current_window()
+            if window is None:
+                self.send_error(503, "The selected app window is not available."); return
+            x = float(window["x"]) + nx * float(window["width"])
+            y = float(window["y"]) + ny * float(window["height"])
             if kind in ("down", "up", "move"):
                 self.input.mouse(kind, x, y, int(data.get("button", 0)))
             elif kind == "scroll":
                 self.input.mouse("move", x, y); self.input.scroll(float(data.get("dx", 0)), float(data.get("dy", 0)))
             elif kind == "text":
                 self.input.text(str(data.get("text", ""))[:4096])
+            elif kind == "clear":
+                self.input.clear_text()
             elif kind == "key":
                 self.input.key(str(data.get("key", "")))
             else:
@@ -167,6 +230,10 @@ def main():
         raise SystemExit("Selected window has invalid bounds")
     subprocess.run(["swift", str(ACTIVATE_APP), str(window["pid"])], check=True, capture_output=True, text=True)
     MirrorHandler.window = window
+    MirrorHandler.window_owner = window["owner"]
+    MirrorHandler.window_title = window["title"]
+    MirrorHandler.window_selector = args.window_title.casefold()
+    MirrorHandler.last_window_check = time.monotonic()
     MirrorHandler.input = QuartzInput()
     probe = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
     try:
