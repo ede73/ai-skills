@@ -158,6 +158,16 @@ for platform in "${platforms[@]}"; do
   done
 done
 
+guidance_agents=()
+for platform in "${platforms[@]}"; do
+  case "$platform" in
+    codex|gemini) guidance_agents+=("$platform") ;;
+  esac
+done
+if ((${#guidance_agents[@]} > 0)); then
+  "$script_dir/scripts/install-agent-guidance.sh" "${guidance_agents[@]}"
+fi
+
 printf 'Installation finished: %s new link(s), %s existing path(s) backed up, %s Git checkout(s) skipped.\n' "$linked" "$backed_up" "$skipped"
 if ((backed_up > 0)); then
   printf 'Backups: %s\n' "$backup_root"

@@ -20,6 +20,10 @@ The installers link each skill folder separately, so each agent finds `<skill>/S
 
 Both Codex and Gemini CLI use `~/.agents/skills/`, so each skill has one live link for both agents. Gemini CLI also recognizes `~/.gemini/skills/` as an alias; the installer removes matching links from that legacy location or backs up conflicting copies to avoid duplicate skill discovery. Claude uses `~/.claude/skills/`, and Antigravity uses `~/.gemini/antigravity/skills/`. `~/.codex` is also used for Codex configuration and can contain older/local skill installs. After installation, verify Gemini with `gemini skills list --all` or `/skills list` inside Gemini CLI.
 
+Selecting `codex` or `gemini` also installs shared global instructions. Edit `agent-guidance/shared.md` for rules that apply to both agents and `agent-guidance/codex.md` or `agent-guidance/gemini.md` for tagged, agent-specific behavior. After pulling changes to this repository, rerun `./install.sh codex gemini` (or `\.install.ps1 codex gemini`) to refresh both agents' instruction files.
+
+The guidance installer renders Codex instructions to `$CODEX_HOME/AGENTS.md` (default `~/.codex/AGENTS.md`) and Gemini CLI instructions to `~/.gemini/GEMINI.md`. On first install, an existing global file is preserved in `AGENTS.local.md` or `GEMINI.local.md` and included as a local overlay. It does not modify `config.toml`, Gemini `settings.json`, or Antigravity's separate `config/agents/AGENTS.md`.
+
 ## Install the shared resource coordinator
 
 The resource coordinator reserves user-declared physical devices and equipment across Codex and Claude chats. Builds and generic machine capacity are not shared resources and do not use leases. Sustained physical-device sessions use leases; brief ADB commands do not. App installs, file transfers, screenshots, and pairing/status checks run immediately, even when a device has an active session lease. Install its skill links and add/update the routing note in both global agent instruction files with:

@@ -174,6 +174,11 @@ foreach ($agent in $selected) {
     }
 }
 
+$guidanceAgents = @($selected | Where-Object { $_ -in @('codex', 'gemini') })
+if ($guidanceAgents.Count -gt 0) {
+    & (Join-Path $PSScriptRoot 'scripts/install-agent-guidance.ps1') @guidanceAgents
+}
+
 Write-Output "Installation finished: $linked new link(s), $backedUp existing path(s) backed up, $skipped Git checkout(s) skipped."
 if ($backedUp -gt 0) {
     Write-Output "Backups: $backupRoot"
