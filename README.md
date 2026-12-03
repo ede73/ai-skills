@@ -2,17 +2,21 @@
 
 Reusable agent skills live in `skills/`. Shared executable programs used by one or more skills live in `programs/`.
 
-## Make the skills available to Codex
+## Install the skills
 
-After cloning this repository, run:
+From the repository root, run `./install.sh` to see help. Select one or both agents:
 
 ```sh
-./scripts/link-codex-global-skills.sh
+./install.sh codex
+./install.sh gemini
+./install.sh gemini codex
 ```
 
-This creates `~/.agents/skills/ai-skills` as a symlink to this clone's `skills/` folder. Codex discovers skills nested under that link, including skills added to the repository later.
+On Windows PowerShell, use `.\install.ps1 gemini codex` (or `.\install.ps1` to see help). The Bash installer also works from WSL or Git Bash.
 
-The script leaves the rest of `~/.agents/skills` and `~/.codex/skills` alone. Skills you create beside the `ai-skills` link stay local; only folders inside this repository's `skills/` folder are shared through the link.
+The installers link each skill folder separately, so each agent finds `<skill>/SKILL.md` at the expected depth and picks up repository updates. They do not copy the repository into an agent's skills folder or replace existing skill folders. If a destination already exists and is not a link to that skill, the installer stops and reports the conflict.
+
+Codex links go under `~/.agents/skills/`; Gemini CLI links go under `~/.gemini/skills/`. After installation, verify Gemini with `gemini skills list --all` or `/skills list` inside Gemini CLI.
 
 ## Install the shared resource coordinator
 
