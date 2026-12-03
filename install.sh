@@ -12,6 +12,8 @@ Usage:
   ./install.sh claude          Install for Claude (~/.claude/skills)
   ./install.sh antigravity     Install for Antigravity (~/.gemini/antigravity/skills)
   ./install.sh gemini codex    Install for multiple agents
+  ./install.sh codex --replace-existing-guidance
+                              Back up and replace unmanaged global instructions
   ./install.sh all             Install for all supported agents
 
 The Bash installer works on macOS/Linux, WSL, and Git Bash. Native Windows
@@ -32,6 +34,7 @@ if [[ ! -d "$skills_root" ]]; then
 fi
 
 platforms=()
+replace_existing_guidance=0
 add_platform() {
   for existing in "${platforms[@]}"; do
     [[ "$existing" == "$1" ]] && return
@@ -47,10 +50,19 @@ for arg in "$@"; do
     claude) add_platform claude ;;
     antigravity|agy) add_platform antigravity ;;
     all) add_platform codex; add_platform gemini; add_platform claude; add_platform antigravity ;;
+    --replace-existing-guidance) replace_existing_guidance=1 ;;
     -h|--help|help) usage; exit 0 ;;
     *) printf 'Unknown agent: %s\n\n' "$arg" >&2; usage >&2; exit 2 ;;
   esac
 done
+if ((${#platforms[@]} == 0)); then
+  usage >&2
+  exit 2
+fi
+if ((replace_existing_guidance == 1)) && [[ ! " ${platforms[*]} " =~ [[:space:]](codex|gemini)[[:space:]] ]]; then
+  printf '%s\n' '--replace-existing-guidance requires codex or gemini.' >&2
+  exit 2
+fi
 
 skill_sources=()
 for skill_dir in "$skills_root"/*; do
@@ -165,7 +177,11 @@ for platform in "${platforms[@]}"; do
   esac
 done
 if ((${#guidance_agents[@]} > 0)); then
-  "$script_dir/scripts/install-agent-guidance.sh" "${guidance_agents[@]}"
+  guidance_args=("${guidance_agents[@]}")
+  if ((replace_existing_guidance == 1)); then
+    guidance_args+=(--replace-existing-guidance)
+  fi
+  "$script_dir/scripts/install-agent-guidance.sh" "${guidance_args[@]}"
 fi
 
 printf 'Installation finished: %s new link(s), %s existing path(s) backed up, %s Git checkout(s) skipped.\n' "$linked" "$backed_up" "$skipped"

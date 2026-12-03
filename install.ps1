@@ -16,6 +16,8 @@ Usage:
   .\install.ps1 claude          Install for Claude (~/.claude/skills)
   .\install.ps1 antigravity     Install for Antigravity (~/.gemini/antigravity/skills)
   .\install.ps1 gemini codex    Install for multiple agents
+  .\install.ps1 codex --replace-existing-guidance
+                                 Back up and replace unmanaged global instructions
   .\install.ps1 all             Install for all supported agents
 '@ | Write-Output
 }
@@ -26,8 +28,10 @@ if (-not $Agents -or $Agents.Count -eq 0) {
 }
 
 $selected = [System.Collections.Generic.List[string]]::new()
+$replaceExistingGuidance = $false
 foreach ($agent in $Agents) {
     switch ($agent.ToLowerInvariant()) {
+        '--replace-existing-guidance' { $replaceExistingGuidance = $true }
         'codex' { if (-not $selected.Contains('codex')) { $selected.Add('codex') } }
         'gemini' { if (-not $selected.Contains('gemini')) { $selected.Add('gemini') } }
         'claude' { if (-not $selected.Contains('claude')) { $selected.Add('claude') } }
@@ -44,6 +48,14 @@ foreach ($agent in $Agents) {
             exit 2
         }
     }
+}
+if ($selected.Count -eq 0) {
+    Show-Usage
+    exit 2
+}
+if ($replaceExistingGuidance -and -not ($selected -contains 'codex' -or $selected -contains 'gemini')) {
+    Write-Error '--replace-existing-guidance requires codex or gemini.'
+    exit 2
 }
 
 $repoRoot = [IO.Path]::GetFullPath($PSScriptRoot)
@@ -176,7 +188,9 @@ foreach ($agent in $selected) {
 
 $guidanceAgents = @($selected | Where-Object { $_ -in @('codex', 'gemini') })
 if ($guidanceAgents.Count -gt 0) {
-    & (Join-Path $PSScriptRoot 'scripts/install-agent-guidance.ps1') @guidanceAgents
+    $guidanceArgs = @($guidanceAgents)
+    if ($replaceExistingGuidance) { $guidanceArgs += '--replace-existing-guidance' }
+    & (Join-Path $PSScriptRoot 'scripts/install-agent-guidance.ps1') @guidanceArgs
 }
 
 Write-Output "Installation finished: $linked new link(s), $backedUp existing path(s) backed up, $skipped Git checkout(s) skipped."
