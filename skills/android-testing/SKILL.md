@@ -42,14 +42,14 @@ For a real orientation test, rotate the emulator display and verify the app foll
 
 For static composable states, prefer the project's Compose Preview or `PreviewLayout` path. Add a focused preview fixture with representative content and the relevant state, then render or capture it using the preview tooling already supported by that project. This is useful for iterating on sizes and visual hierarchy without booting an emulator.
 
-Some Compose Multiplatform projects provide a desktop layout-preview mode. For example, the TablatureAnalyzer chat used:
+Some Compose Multiplatform projects provide a desktop layout-preview mode. Use the task and arguments documented by the current project; a generic command shape is:
 
 ```sh
-./gradlew :composeApp:hotRunDesktopAsync --args=--layout-preview=tab-view
-screencapture -x /path/to/evidence/desktop-tab-preview.png
+./gradlew <preview-task> --args=--layout-preview=<preview-name>
+screencapture -x /path/to/evidence/preview.png
 ```
 
-Use the project's own preview target and arguments; this example is project-specific. Inspect the resulting image, and label it as a preview capture. A preview can verify static layout, but it does not prove Android rotation, lifecycle, IME, system-bar, or runtime behavior. Use the emulator for those claims and capture evidence from the tested build.
+Inspect the resulting image and label it as a preview capture. A preview can verify static layout, but it does not prove Android rotation, lifecycle, IME, system-bar, or runtime behavior. Use the emulator for those claims and capture evidence from the tested build.
 
 ## Inspect screens with UI Automator
 

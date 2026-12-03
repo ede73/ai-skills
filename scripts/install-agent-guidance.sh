@@ -18,8 +18,10 @@ if (($# == 0)); then
 fi
 
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
-guidance_root="$(cd "$script_dir/../agent-guidance" && pwd -P)"
-shared_file="$guidance_root/shared.md"
+repo_root="$(cd "$script_dir/.." && pwd -P)"
+guidance_root="$repo_root/agent-guidance"
+shared_file="$repo_root/AGENTS.md"
+local_file="$repo_root/AGENTS.local.md"
 
 if [[ ! -f "$shared_file" ]]; then
   printf 'Shared guidance source not found: %s\n' "$shared_file" >&2
@@ -29,10 +31,10 @@ fi
 install_context() {
   local agent="$1"
   local output_path="$2"
-  local local_path="$3"
-  local agent_file="$4"
-  local marker='<!-- ai-skills managed global guidance v1 -->'
-  local temp_path
+  local agent_file="$3"
+  local start_marker='<!-- ai-skills:start -->'
+  local end_marker='<!-- ai-skills:end -->'
+  local temp_block temp_output start_count end_count
 
   if [[ ! -f "$agent_file" ]]; then
     printf 'Agent guidance source not found: %s\n' "$agent_file" >&2
@@ -40,35 +42,46 @@ install_context() {
   fi
 
   mkdir -p "$(dirname "$output_path")"
-
-  if [[ -e "$output_path" && ! -L "$output_path" ]] && ! grep -Fq "$marker" "$output_path"; then
-    if [[ -e "$local_path" ]]; then
-      printf 'Both managed output and local overlay exist; refusing to overwrite: %s\n' "$output_path" >&2
-      return 1
-    fi
-    cp -p "$output_path" "$local_path"
-    printf 'Preserved existing %s instructions in %s\n' "$agent" "$local_path"
-  elif [[ -L "$output_path" ]] && ! grep -Fq "$marker" "$output_path" 2>/dev/null; then
-    if [[ -e "$local_path" ]]; then
-      printf 'Both managed output and local overlay exist; refusing to overwrite: %s\n' "$output_path" >&2
-      return 1
-    fi
-    cat "$output_path" > "$local_path"
-    printf 'Preserved existing %s instructions in %s\n' "$agent" "$local_path"
-  fi
-
-  temp_path="$(mktemp "$(dirname "$output_path")/.ai-skills-guidance.XXXXXX")"
+  temp_block="$(mktemp "$(dirname "$output_path")/.ai-skills-block.XXXXXX")"
+  temp_output="$(mktemp "$(dirname "$output_path")/.ai-skills-guidance.XXXXXX")"
   {
-    printf '%s\n\n' "$marker"
+    printf '%s\n\n' "$start_marker"
     cat "$shared_file"
     printf '\n---\n\n'
     cat "$agent_file"
-    if [[ -f "$local_path" ]]; then
-      printf '\n---\n\n# [%s LOCAL OVERLAY] Preserved machine-specific instructions\n\n' "$agent"
-      cat "$local_path"
+    printf '\n## Detailed guidance references\n\n'
+    printf '%s\n' "- Android emulator testing: \`$repo_root/skills/android-testing/SKILL.md\`" \
+      "- Kotlin Multiplatform testing: \`$repo_root/skills/kotlin-multiplatform-testing/SKILL.md\`" \
+      "- iOS simulator testing: \`$repo_root/skills/ios-testing/SKILL.md\`"
+    if [[ -f "$local_file" ]]; then
+      printf '\n---\n\n# [LOCAL OVERRIDE] Machine-specific guidance (not tracked by Git)\n\n'
+      cat "$local_file"
     fi
-  } > "$temp_path"
-  mv -f "$temp_path" "$output_path"
+    printf '\n%s\n' "$end_marker"
+  } > "$temp_block"
+
+  if [[ -f "$output_path" ]]; then
+    start_count="$(grep -Fxc "$start_marker" "$output_path" || true)"
+    end_count="$(grep -Fxc "$end_marker" "$output_path" || true)"
+    if [[ "$start_count" == 0 && "$end_count" == 0 ]]; then
+      cat "$temp_block" "$output_path" > "$temp_output"
+    elif [[ "$start_count" == 1 && "$end_count" == 1 ]]; then
+      awk -v start="$start_marker" -v end="$end_marker" '
+        FNR == NR { block[++count] = $0; next }
+        $0 == start { for (i = 1; i <= count; i++) print block[i]; in_block = 1; next }
+        in_block && $0 == end { in_block = 0; next }
+        !in_block { print }
+      ' "$temp_block" "$output_path" > "$temp_output"
+    else
+      rm -f "$temp_block" "$temp_output"
+      printf 'Incomplete or duplicate guidance markers; refusing to overwrite: %s\n' "$output_path" >&2
+      return 1
+    fi
+  else
+    cp "$temp_block" "$temp_output"
+  fi
+  mv -f "$temp_output" "$output_path"
+  rm -f "$temp_block"
   printf 'Installed %s global instructions: %s\n' "$agent" "$output_path"
 }
 
@@ -80,14 +93,14 @@ for agent in "$@"; do
     codex)
       if ((seen_codex == 0)); then
         codex_home="${CODEX_HOME:-$HOME/.codex}"
-        install_context codex "$codex_home/AGENTS.md" "$codex_home/AGENTS.local.md" "$guidance_root/codex.md"
+        install_context codex "$codex_home/AGENTS.md" "$guidance_root/codex.md"
         seen_codex=1
       fi
       ;;
     gemini)
       if ((seen_gemini == 0)); then
         gemini_home="${GEMINI_HOME:-$HOME/.gemini}"
-        install_context gemini "$gemini_home/GEMINI.md" "$gemini_home/GEMINI.local.md" "$guidance_root/gemini.md"
+        install_context gemini "$gemini_home/GEMINI.md" "$guidance_root/gemini.md"
         seen_gemini=1
       fi
       ;;
