@@ -7,10 +7,12 @@ Install skills from this ai-skills checkout using per-skill links.
 
 Usage:
   ./install.sh                 Show this help
-  ./install.sh codex           Install for Codex
-  ./install.sh gemini          Install for Gemini CLI
-  ./install.sh gemini codex    Install for both
-  ./install.sh all             Install for both
+  ./install.sh codex           Install for Codex (~/.agents/skills)
+  ./install.sh gemini          Install for Gemini CLI (~/.agents/skills)
+  ./install.sh claude          Install for Claude (~/.claude/skills)
+  ./install.sh antigravity     Install for Antigravity (~/.gemini/antigravity/skills)
+  ./install.sh gemini codex    Install for multiple agents
+  ./install.sh all             Install for all supported agents
 
 The Bash installer works on macOS/Linux, WSL, and Git Bash. Native Windows
 PowerShell users can run: ./install.ps1 gemini codex
@@ -42,7 +44,9 @@ for arg in "$@"; do
   case "$normalized_arg" in
     codex) add_platform codex ;;
     gemini) add_platform gemini ;;
-    all) add_platform codex; add_platform gemini ;;
+    claude) add_platform claude ;;
+    antigravity|agy) add_platform antigravity ;;
+    all) add_platform codex; add_platform gemini; add_platform claude; add_platform antigravity ;;
     -h|--help|help) usage; exit 0 ;;
     *) printf 'Unknown agent: %s\n\n' "$arg" >&2; usage >&2; exit 2 ;;
   esac
@@ -61,8 +65,9 @@ fi
 skill_name() { printf '%s\n' "${1##*/}"; }
 platform_root() {
   case "$1" in
-    codex) printf '%s\n' "$HOME/.agents/skills" ;;
-    gemini) printf '%s\n' "$HOME/.gemini/skills" ;;
+    codex|gemini) printf '%s\n' "$HOME/.agents/skills" ;;
+    claude) printf '%s\n' "$HOME/.claude/skills" ;;
+    antigravity) printf '%s\n' "$HOME/.gemini/antigravity/skills" ;;
   esac
 }
 resolved_link_target() {
@@ -77,6 +82,35 @@ backup_root="$HOME/.agent-skill-install-backups/$(date '+%Y%m%d-%H%M%S')-$$"
 for platform in "${platforms[@]}"; do
   root="$(platform_root "$platform")"
   mkdir -p "$root"
+
+  # Gemini also discovers ~/.agents/skills. Remove or archive matching entries
+  # from its legacy ~/.gemini/skills root so the same skills are not found twice.
+  if [[ "$platform" == gemini ]]; then
+    legacy_root="$HOME/.gemini/skills"
+    if [[ -d "$legacy_root" ]]; then
+      for source in "${skill_sources[@]}"; do
+        legacy_dest="$legacy_root/$(skill_name "$source")"
+        [[ -e "$legacy_dest" || -L "$legacy_dest" ]] || continue
+        if [[ -L "$legacy_dest" ]]; then
+          legacy_target="$(resolved_link_target "$legacy_dest" || true)"
+          if [[ "$legacy_target" == "$source" ]]; then
+            unlink "$legacy_dest"
+            printf 'Removed duplicate Gemini link: %s\n' "$legacy_dest"
+            continue
+          fi
+        elif [[ -d "$legacy_dest" && ( -e "$legacy_dest/.git" || -L "$legacy_dest/.git" ) ]]; then
+          printf 'Skipped existing Gemini Git checkout (left unchanged): %s\n' "$legacy_dest" >&2
+          skipped=$((skipped + 1))
+          continue
+        fi
+        mkdir -p "$backup_root/gemini-legacy"
+        mv "$legacy_dest" "$backup_root/gemini-legacy/$(skill_name "$source")"
+        printf 'Backed up legacy Gemini path: %s -> %s\n' "$legacy_dest" "$backup_root/gemini-legacy/$(skill_name "$source")"
+        backed_up=$((backed_up + 1))
+      done
+      rmdir "$legacy_root" 2>/dev/null || true
+    fi
+  fi
 
   # Migrate the old Codex collection link created by earlier versions of this
   # installer, but only when it points to this checkout's skills directory.

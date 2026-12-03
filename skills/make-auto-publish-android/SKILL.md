@@ -1,6 +1,8 @@
 ---
 name: make-auto-publish-android
 description: Set up an owner-controlled manual Android signing, build, and Google Play Internal testing release workflow for an existing Android project.
+metadata:
+  short-description: Set up manual Android Play release CI
 ---
 
 # Make an Android app build and publish automatically

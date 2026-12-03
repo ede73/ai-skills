@@ -4,19 +4,21 @@ Reusable agent skills live in `skills/`. Shared executable programs used by one 
 
 ## Install the skills
 
-From the repository root, run `./install.sh` to see help. Select one or both agents:
+From the repository root, run `./install.sh` to see help. Select one or more agents:
 
 ```sh
 ./install.sh codex
 ./install.sh gemini
-./install.sh gemini codex
+./install.sh claude
+./install.sh antigravity
+./install.sh all
 ```
 
-On Windows PowerShell, use `.\install.ps1 gemini codex` (or `.\install.ps1` to see help). The Bash installer also works from WSL or Git Bash.
+On Windows PowerShell, use `.\install.ps1 gemini codex` or `.\install.ps1 all` (or `.\install.ps1` to see help). The Bash installer also works from WSL or Git Bash.
 
 The installers link each skill folder separately, so each agent finds `<skill>/SKILL.md` at the expected depth and picks up repository updates. They move conflicting non-Git copies to `~/.agent-skill-install-backups/` before linking the repository version. A destination that is itself a Git checkout is left untouched and reported, while the installer continues with the other skills.
 
-Codex links go under `~/.agents/skills/`; Gemini CLI links go under `~/.gemini/skills/`. `~/.codex` is also used for Codex configuration and can contain older/local skill installs; this installer uses the current shared Codex skill location to avoid adding duplicate copies. After installation, verify Gemini with `gemini skills list --all` or `/skills list` inside Gemini CLI.
+Both Codex and Gemini CLI use `~/.agents/skills/`, so each skill has one live link for both agents. Gemini CLI also recognizes `~/.gemini/skills/` as an alias; the installer removes matching links from that legacy location or backs up conflicting copies to avoid duplicate skill discovery. Claude uses `~/.claude/skills/`, and Antigravity uses `~/.gemini/antigravity/skills/`. `~/.codex` is also used for Codex configuration and can contain older/local skill installs. After installation, verify Gemini with `gemini skills list --all` or `/skills list` inside Gemini CLI.
 
 ## Install the shared resource coordinator
 

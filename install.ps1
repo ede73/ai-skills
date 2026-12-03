@@ -11,10 +11,12 @@ Install skills from this ai-skills checkout using per-skill links.
 
 Usage:
   .\install.ps1                 Show this help
-  .\install.ps1 codex           Install for Codex
-  .\install.ps1 gemini          Install for Gemini CLI
-  .\install.ps1 gemini codex    Install for both
-  .\install.ps1 all             Install for both
+  .\install.ps1 codex           Install for Codex (~/.agents/skills)
+  .\install.ps1 gemini          Install for Gemini CLI (~/.agents/skills)
+  .\install.ps1 claude          Install for Claude (~/.claude/skills)
+  .\install.ps1 antigravity     Install for Antigravity (~/.gemini/antigravity/skills)
+  .\install.ps1 gemini codex    Install for multiple agents
+  .\install.ps1 all             Install for all supported agents
 '@ | Write-Output
 }
 
@@ -28,9 +30,12 @@ foreach ($agent in $Agents) {
     switch ($agent.ToLowerInvariant()) {
         'codex' { if (-not $selected.Contains('codex')) { $selected.Add('codex') } }
         'gemini' { if (-not $selected.Contains('gemini')) { $selected.Add('gemini') } }
+        'claude' { if (-not $selected.Contains('claude')) { $selected.Add('claude') } }
+        { $_ -in @('antigravity', 'agy') } { if (-not $selected.Contains('antigravity')) { $selected.Add('antigravity') } }
         'all' {
-            if (-not $selected.Contains('codex')) { $selected.Add('codex') }
-            if (-not $selected.Contains('gemini')) { $selected.Add('gemini') }
+            foreach ($p in @('codex', 'gemini', 'claude', 'antigravity')) {
+                if (-not $selected.Contains($p)) { $selected.Add($p) }
+            }
         }
         { $_ -in @('-h', '--help', 'help') } { Show-Usage; exit 0 }
         default {
@@ -51,16 +56,21 @@ if ($skillSources.Count -eq 0) {
 }
 
 function Get-AgentRoot([string] $agentName) {
-    if ($agentName -eq 'codex') {
-        return (Join-Path $HOME '.agents/skills')
+    switch ($agentName) {
+        'codex' { return (Join-Path $HOME '.agents/skills') }
+        'gemini' { return (Join-Path $HOME '.agents/skills') }
+        'claude' { return (Join-Path $HOME '.claude/skills') }
+        'antigravity' { return (Join-Path $HOME '.gemini/antigravity/skills') }
+        default { throw "Unsupported agent: $agentName" }
     }
-    return (Join-Path $HOME '.gemini/skills')
 }
 
 function Get-LinkTarget([IO.FileSystemInfo] $item) {
     $target = [string]$item.Target
+    if (-not $target) { return '' }
     if (-not [IO.Path]::IsPathRooted($target)) {
-        $target = Join-Path $item.Parent.FullName $target
+        $parentDir = if ($item -is [IO.DirectoryInfo]) { $item.Parent.FullName } else { $item.Directory.FullName }
+        $target = Join-Path $parentDir $target
     }
     return [IO.Path]::GetFullPath($target).TrimEnd([char[]]@('\', '/'))
 }
@@ -73,6 +83,35 @@ $backupRoot = Join-Path $HOME ".agent-skill-install-backups/$(Get-Date -Format '
 foreach ($agent in $selected) {
     $root = Get-AgentRoot $agent
     New-Item -ItemType Directory -Path $root -Force | Out-Null
+
+    # Gemini also discovers ~/.agents/skills. Remove or archive matching entries
+    # from its legacy ~/.gemini/skills root so the same skills are not found twice.
+    if ($agent -eq 'gemini') {
+        $legacyRoot = Join-Path $HOME '.gemini/skills'
+        foreach ($sourceItem in $skillSources) {
+            $legacyDest = Join-Path $legacyRoot $sourceItem.Name
+            $legacy = Get-Item -LiteralPath $legacyDest -Force -ErrorAction SilentlyContinue
+            if ($null -eq $legacy) { continue }
+            if ($legacy.LinkType) {
+                $legacyTarget = Get-LinkTarget $legacy
+                $expected = [IO.Path]::GetFullPath($sourceItem.FullName).TrimEnd([char[]]@('\', '/'))
+                if ($legacyTarget -eq $expected) {
+                    Remove-Item -LiteralPath $legacyDest
+                    Write-Output "Removed duplicate Gemini link: $legacyDest"
+                    continue
+                }
+            } elseif ((Test-Path -LiteralPath $legacyDest -PathType Container) -and (Test-Path -LiteralPath (Join-Path $legacyDest '.git'))) {
+                Write-Warning "Skipped existing Gemini Git checkout (left unchanged): $legacyDest"
+                $skipped++
+                continue
+            }
+            $backupPath = Join-Path $backupRoot "gemini-legacy/$($sourceItem.Name)"
+            New-Item -ItemType Directory -Path (Split-Path -Parent $backupPath) -Force | Out-Null
+            Move-Item -LiteralPath $legacyDest -Destination $backupPath
+            Write-Output "Backed up legacy Gemini path: $legacyDest -> $backupPath"
+            $backedUp++
+        }
+    }
 
     # Migrate the old Codex collection link, but only when it targets this
     # checkout's skills directory.
@@ -98,10 +137,15 @@ foreach ($agent in $selected) {
                 if ($current -eq $expected) {
                     Write-Output "Already linked: $dest -> $($sourceItem.FullName)"
                 } else {
-                    $backupPath = Join-Path (Join-Path $backupRoot $agent) $sourceItem.Name
+                    $backupPath = Join-Path (Join-Path $backupRoot $agent) "$($sourceItem.Name).link-target.txt"
                     New-Item -ItemType Directory -Path (Split-Path -Parent $backupPath) -Force | Out-Null
-                    Move-Item -LiteralPath $dest -Destination $backupPath
-                    Write-Output "Backed up existing link: $dest -> $backupPath"
+                    Set-Content -LiteralPath $backupPath -Value $current -Encoding UTF8
+                    if ($item -is [IO.DirectoryInfo]) {
+                        [IO.Directory]::Delete($dest)
+                    } else {
+                        Remove-Item -LiteralPath $dest -Force
+                    }
+                    Write-Output "Backed up existing link target: $dest -> $backupPath"
                     New-Item -ItemType Junction -Path $dest -Target $sourceItem.FullName | Out-Null
                     Write-Output "Linked: $dest -> $($sourceItem.FullName)"
                     $backedUp++

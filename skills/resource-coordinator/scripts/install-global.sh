@@ -11,7 +11,7 @@ ensure_link() {
   local target="$2"
   if [[ -L "$path" ]]; then
     local current
-    current="$(cd "$(dirname "$path")" && readlink "$path")"
+    current="$(cd "$path" 2>/dev/null && pwd -P || readlink "$path")"
     if [[ "$current" == "$target" ]]; then
       return
     fi

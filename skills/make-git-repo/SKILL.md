@@ -1,6 +1,8 @@
 ---
 name: make-git-repo
 description: Set up or adjust GitHub repository rules, branch protection, Actions access, and safe Git workflows for a project.
+metadata:
+  short-description: Configure GitHub repo rules and protection
 ---
 
 # Git repository setup and maintenance
