@@ -15,23 +15,23 @@ class WindowRefreshTests(unittest.TestCase):
         handler = mirror.MirrorHandler
         handler.window = {
             "id": 1,
-            "owner": "MainKt",
-            "title": "LineageLab · ui-acceptance",
+            "owner": "ExampleApp",
+            "title": "Example App · ui-acceptance",
             "x": 0,
             "y": 0,
             "width": 1280,
             "height": 860,
         }
-        handler.window_owner = "MainKt"
-        handler.window_title = "LineageLab · ui-acceptance"
-        handler.window_selector = "lineagelab · ui-acceptance"
+        handler.window_owner = "ExampleApp"
+        handler.window_title = "Example App · ui-acceptance"
+        handler.window_selector = "example app · ui-acceptance"
         handler.last_window_check = -1
 
     def test_refresh_picks_up_resized_recreated_window(self):
         expanded_window = {
             "id": 2,
-            "owner": "MainKt",
-            "title": "LineageLab · ui-acceptance",
+            "owner": "ExampleApp",
+            "title": "Example App · ui-acceptance",
             "x": 40,
             "y": 20,
             "width": 1920,
