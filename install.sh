@@ -71,6 +71,8 @@ resolved_link_target() {
 
 skipped=0
 linked=0
+backed_up=0
+backup_root="$HOME/.agent-skill-install-backups/$(date '+%Y%m%d-%H%M%S')-$$"
 
 for platform in "${platforms[@]}"; do
   root="$(platform_root "$platform")"
@@ -93,12 +95,27 @@ for platform in "${platforms[@]}"; do
       if [[ "$current" == "$source" ]]; then
         printf 'Already linked: %s -> %s\n' "$dest" "$source"
       else
-        printf 'Skipped existing link (left unchanged): %s -> %s\n' "$dest" "${current:-broken link}" >&2
-        skipped=$((skipped + 1))
+        mkdir -p "$backup_root/$platform"
+        mv "$dest" "$backup_root/$platform/$(skill_name "$source")"
+        printf 'Backed up existing link: %s -> %s\n' "$dest" "$backup_root/$platform/$(skill_name "$source")"
+        ln -s "$source" "$dest"
+        printf 'Linked: %s -> %s\n' "$dest" "$source"
+        backed_up=$((backed_up + 1))
+        linked=$((linked + 1))
       fi
     elif [[ -e "$dest" ]]; then
-      printf 'Skipped existing path (left unchanged): %s\n' "$dest" >&2
-      skipped=$((skipped + 1))
+      if [[ -d "$dest" && ( -e "$dest/.git" || -L "$dest/.git" ) ]]; then
+        printf 'Skipped existing Git checkout (left unchanged): %s\n' "$dest" >&2
+        skipped=$((skipped + 1))
+      else
+        mkdir -p "$backup_root/$platform"
+        mv "$dest" "$backup_root/$platform/$(skill_name "$source")"
+        printf 'Backed up existing path: %s -> %s\n' "$dest" "$backup_root/$platform/$(skill_name "$source")"
+        ln -s "$source" "$dest"
+        printf 'Linked: %s -> %s\n' "$dest" "$source"
+        backed_up=$((backed_up + 1))
+        linked=$((linked + 1))
+      fi
     else
       ln -s "$source" "$dest"
       printf 'Linked: %s -> %s\n' "$dest" "$source"
@@ -107,4 +124,7 @@ for platform in "${platforms[@]}"; do
   done
 done
 
-printf 'Installation finished: %s new link(s), %s existing path(s) skipped.\n' "$linked" "$skipped"
+printf 'Installation finished: %s new link(s), %s existing path(s) backed up, %s Git checkout(s) skipped.\n' "$linked" "$backed_up" "$skipped"
+if ((backed_up > 0)); then
+  printf 'Backups: %s\n' "$backup_root"
+fi

@@ -67,6 +67,8 @@ function Get-LinkTarget([IO.FileSystemInfo] $item) {
 
 $linked = 0
 $skipped = 0
+$backedUp = 0
+$backupRoot = Join-Path $HOME ".agent-skill-install-backups/$(Get-Date -Format 'yyyyMMdd-HHmmss')-$PID"
 
 foreach ($agent in $selected) {
     $root = Get-AgentRoot $agent
@@ -96,12 +98,29 @@ foreach ($agent in $selected) {
                 if ($current -eq $expected) {
                     Write-Output "Already linked: $dest -> $($sourceItem.FullName)"
                 } else {
-                    Write-Warning "Skipped existing link (left unchanged): $dest -> $current"
-                    $skipped++
+                    $backupPath = Join-Path (Join-Path $backupRoot $agent) $sourceItem.Name
+                    New-Item -ItemType Directory -Path (Split-Path -Parent $backupPath) -Force | Out-Null
+                    Move-Item -LiteralPath $dest -Destination $backupPath
+                    Write-Output "Backed up existing link: $dest -> $backupPath"
+                    New-Item -ItemType Junction -Path $dest -Target $sourceItem.FullName | Out-Null
+                    Write-Output "Linked: $dest -> $($sourceItem.FullName)"
+                    $backedUp++
+                    $linked++
                 }
             } else {
-                Write-Warning "Skipped existing path (left unchanged): $dest"
-                $skipped++
+                if ((Test-Path -LiteralPath $dest -PathType Container) -and (Test-Path -LiteralPath (Join-Path $dest '.git'))) {
+                    Write-Warning "Skipped existing Git checkout (left unchanged): $dest"
+                    $skipped++
+                } else {
+                    $backupPath = Join-Path (Join-Path $backupRoot $agent) $sourceItem.Name
+                    New-Item -ItemType Directory -Path (Split-Path -Parent $backupPath) -Force | Out-Null
+                    Move-Item -LiteralPath $dest -Destination $backupPath
+                    Write-Output "Backed up existing path: $dest -> $backupPath"
+                    New-Item -ItemType Junction -Path $dest -Target $sourceItem.FullName | Out-Null
+                    Write-Output "Linked: $dest -> $($sourceItem.FullName)"
+                    $backedUp++
+                    $linked++
+                }
             }
         } else {
             New-Item -ItemType Junction -Path $dest -Target $sourceItem.FullName | Out-Null
@@ -111,4 +130,7 @@ foreach ($agent in $selected) {
     }
 }
 
-Write-Output "Installation finished: $linked new link(s), $skipped existing path(s) skipped."
+Write-Output "Installation finished: $linked new link(s), $backedUp existing path(s) backed up, $skipped Git checkout(s) skipped."
+if ($backedUp -gt 0) {
+    Write-Output "Backups: $backupRoot"
+}

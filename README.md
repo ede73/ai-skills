@@ -14,7 +14,7 @@ From the repository root, run `./install.sh` to see help. Select one or both age
 
 On Windows PowerShell, use `.\install.ps1 gemini codex` (or `.\install.ps1` to see help). The Bash installer also works from WSL or Git Bash.
 
-The installers link each skill folder separately, so each agent finds `<skill>/SKILL.md` at the expected depth and picks up repository updates. They do not copy the repository into an agent's skills folder or replace existing skill folders. If a destination already exists and is not a link to that skill, the installer leaves it unchanged, reports it, and continues installing the other skills.
+The installers link each skill folder separately, so each agent finds `<skill>/SKILL.md` at the expected depth and picks up repository updates. They move conflicting non-Git copies to `~/.agent-skill-install-backups/` before linking the repository version. A destination that is itself a Git checkout is left untouched and reported, while the installer continues with the other skills.
 
 Codex links go under `~/.agents/skills/`; Gemini CLI links go under `~/.gemini/skills/`. `~/.codex` is also used for Codex configuration and can contain older/local skill installs; this installer uses the current shared Codex skill location to avoid adding duplicate copies. After installation, verify Gemini with `gemini skills list --all` or `/skills list` inside Gemini CLI.
 
