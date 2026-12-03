@@ -69,24 +69,8 @@ resolved_link_target() {
   (cd "$1" 2>/dev/null && pwd -P) || return 1
 }
 
-# Check every destination before making changes, so a conflict does not leave a
-# partially installed set of skills.
-for platform in "${platforms[@]}"; do
-  root="$(platform_root "$platform")"
-  for source in "${skill_sources[@]}"; do
-    dest="$root/$(skill_name "$source")"
-    if [[ -L "$dest" ]]; then
-      current="$(resolved_link_target "$dest" || true)"
-      if [[ "$current" != "$source" ]]; then
-        printf 'Refusing to replace existing link: %s -> %s\n' "$dest" "${current:-broken link}" >&2
-        exit 1
-      fi
-    elif [[ -e "$dest" ]]; then
-      printf 'Refusing to replace existing path: %s\n' "$dest" >&2
-      exit 1
-    fi
-  done
-done
+skipped=0
+linked=0
 
 for platform in "${platforms[@]}"; do
   root="$(platform_root "$platform")"
@@ -105,10 +89,22 @@ for platform in "${platforms[@]}"; do
   for source in "${skill_sources[@]}"; do
     dest="$root/$(skill_name "$source")"
     if [[ -L "$dest" ]]; then
-      printf 'Already linked: %s -> %s\n' "$dest" "$source"
+      current="$(resolved_link_target "$dest" || true)"
+      if [[ "$current" == "$source" ]]; then
+        printf 'Already linked: %s -> %s\n' "$dest" "$source"
+      else
+        printf 'Skipped existing link (left unchanged): %s -> %s\n' "$dest" "${current:-broken link}" >&2
+        skipped=$((skipped + 1))
+      fi
+    elif [[ -e "$dest" ]]; then
+      printf 'Skipped existing path (left unchanged): %s\n' "$dest" >&2
+      skipped=$((skipped + 1))
     else
       ln -s "$source" "$dest"
       printf 'Linked: %s -> %s\n' "$dest" "$source"
+      linked=$((linked + 1))
     fi
   done
 done
+
+printf 'Installation finished: %s new link(s), %s existing path(s) skipped.\n' "$linked" "$skipped"

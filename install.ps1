@@ -65,25 +65,8 @@ function Get-LinkTarget([IO.FileSystemInfo] $item) {
     return [IO.Path]::GetFullPath($target).TrimEnd([char[]]@('\', '/'))
 }
 
-# Check all destinations before making changes, so conflicts do not leave a
-# partially installed set of skills.
-foreach ($agent in $selected) {
-    $root = Get-AgentRoot $agent
-    foreach ($sourceItem in $skillSources) {
-        $dest = Join-Path $root $sourceItem.Name
-        $item = Get-Item -LiteralPath $dest -Force -ErrorAction SilentlyContinue
-        if ($null -eq $item) { continue }
-        if ($item.LinkType) {
-            $current = Get-LinkTarget $item
-            $expected = [IO.Path]::GetFullPath($sourceItem.FullName).TrimEnd([char[]]@('\', '/'))
-            if ($current -ne $expected) {
-                throw "Refusing to replace existing link: $dest -> $current"
-            }
-        } else {
-            throw "Refusing to replace existing path: $dest"
-        }
-    }
-}
+$linked = 0
+$skipped = 0
 
 foreach ($agent in $selected) {
     $root = Get-AgentRoot $agent
@@ -107,10 +90,25 @@ foreach ($agent in $selected) {
         $dest = Join-Path $root $sourceItem.Name
         $item = Get-Item -LiteralPath $dest -Force -ErrorAction SilentlyContinue
         if ($item) {
-            Write-Output "Already linked: $dest -> $($sourceItem.FullName)"
+            if ($item.LinkType) {
+                $current = Get-LinkTarget $item
+                $expected = [IO.Path]::GetFullPath($sourceItem.FullName).TrimEnd([char[]]@('\', '/'))
+                if ($current -eq $expected) {
+                    Write-Output "Already linked: $dest -> $($sourceItem.FullName)"
+                } else {
+                    Write-Warning "Skipped existing link (left unchanged): $dest -> $current"
+                    $skipped++
+                }
+            } else {
+                Write-Warning "Skipped existing path (left unchanged): $dest"
+                $skipped++
+            }
         } else {
             New-Item -ItemType Junction -Path $dest -Target $sourceItem.FullName | Out-Null
             Write-Output "Linked: $dest -> $($sourceItem.FullName)"
+            $linked++
         }
     }
 }
+
+Write-Output "Installation finished: $linked new link(s), $skipped existing path(s) skipped."
