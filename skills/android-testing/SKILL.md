@@ -51,6 +51,27 @@ screencapture -x /path/to/evidence/desktop-tab-preview.png
 
 Use the project's own preview target and arguments; this example is project-specific. Inspect the resulting image, and label it as a preview capture. A preview can verify static layout, but it does not prove Android rotation, lifecycle, IME, system-bar, or runtime behavior. Use the emulator for those claims and capture evidence from the tested build.
 
+## Inspect screens with UI Automator
+
+When you need screen text, accessibility labels, bounds, or clickable state, first dump the UI Automator hierarchy. It is usually cheaper and faster to inspect than interpreting a screenshot and can provide exact bounds for a target:
+
+```sh
+adb -s <serial> shell uiautomator dump /sdcard/window.xml
+adb -s <serial> exec-out cat /sdcard/window.xml
+```
+
+Read the relevant `text`, `content-desc`, `bounds`, and state attributes. Use a screenshot when the question is about visual appearance, spacing, clipping, color, or hierarchy, or when the XML is missing or incomplete (for example, some Compose canvases expose little accessibility structure). UI Automator output complements visual inspection; it does not replace it for layout quality.
+
+## Dismiss the keyboard after text entry
+
+After typing into a field, close the soft keyboard before continuing to controls below or around the field. A visible keyboard can cover those controls and make the next tap miss its target.
+
+```sh
+adb -s <serial> shell input keyevent KEYCODE_BACK
+```
+
+Confirm the keyboard is gone and the app screen remains active before continuing. If the field provides a Done, Next, or Search IME action, use the appropriate action when that is part of the intended flow. Keep the keyboard open only while the test is checking keyboard behavior or entering more text.
+
 ## Suppress Gboard's stylus handwriting prompt on a test AVD
 
 The repeated handwriting prompt came from Gboard's **Use stylus to write in text fields** feature. Disable it in the emulator's Gboard settings; this is an AVD preference, not an app or manifest change.
