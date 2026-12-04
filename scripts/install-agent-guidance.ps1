@@ -45,7 +45,7 @@ function Install-Context([string] $agent, [string] $outputPath, [string] $agentF
     $parts.Add([IO.File]::ReadAllText($sharedFile))
     $parts.Add('---')
     $parts.Add([IO.File]::ReadAllText($agentFile))
-    $parts.Add("## Detailed guidance references`n`n- Android emulator testing: $(Join-Path $repoRoot 'skills/android-testing/SKILL.md')`n- Kotlin Multiplatform testing: $(Join-Path $repoRoot 'skills/kotlin-multiplatform-testing/SKILL.md')`n- iOS simulator testing: $(Join-Path $repoRoot 'skills/ios-testing/SKILL.md')`n- Shared device coordination: $(Join-Path $repoRoot 'skills/resource-coordinator/SKILL.md')")
+    $parts.Add("## Detailed guidance references`n`n- Android emulator testing: $(Join-Path $repoRoot 'skills/android-testing/SKILL.md')`n- Kotlin Multiplatform testing: $(Join-Path $repoRoot 'skills/kotlin-multiplatform-testing/SKILL.md')`n- iOS simulator testing: $(Join-Path $repoRoot 'skills/ios-testing/SKILL.md')`n- Personal data safety: $(Join-Path $repoRoot 'skills/personal-data-safety/SKILL.md')`n- Shared device coordination: $(Join-Path $repoRoot 'skills/resource-coordinator/SKILL.md')")
     if (Test-Path -LiteralPath $localFile -PathType Leaf) {
         $parts.Add("---`n`n# [LOCAL OVERRIDE] Machine-specific guidance (not tracked by Git)`n")
         $parts.Add([IO.File]::ReadAllText($localFile))

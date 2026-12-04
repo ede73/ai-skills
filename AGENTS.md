@@ -33,6 +33,8 @@ These rules apply across agents. Keep this file short, durable, and broadly usef
 
 Read the relevant installed skill before Android or iOS emulator testing. In particular:
 
+- Personal data handling: read `personal-data-safety` whenever a project stores or processes real personal data, including for work that appears unrelated to data handling.
+
 - Android behavior and emulator testing: `android-testing` (`skills/android-testing/SKILL.md` in this repository).
 - Kotlin Multiplatform UI testing: `kotlin-multiplatform-testing` (`skills/kotlin-multiplatform-testing/SKILL.md` in this repository).
 - iOS simulator testing: `ios-testing` (`skills/ios-testing/SKILL.md` in this repository).

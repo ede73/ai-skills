@@ -71,6 +71,7 @@ install_context() {
     printf '%s\n' "- Android emulator testing: \`$repo_root/skills/android-testing/SKILL.md\`" \
       "- Kotlin Multiplatform testing: \`$repo_root/skills/kotlin-multiplatform-testing/SKILL.md\`" \
       "- iOS simulator testing: \`$repo_root/skills/ios-testing/SKILL.md\`" \
+      "- Personal data safety: \`$repo_root/skills/personal-data-safety/SKILL.md\`" \
       "- Shared device coordination: \`$repo_root/skills/resource-coordinator/SKILL.md\`"
     if [[ -f "$local_file" ]]; then
       printf '\n---\n\n# [LOCAL OVERRIDE] Machine-specific guidance (not tracked by Git)\n\n'
