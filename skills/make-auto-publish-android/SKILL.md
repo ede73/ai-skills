@@ -80,6 +80,7 @@ Do not treat a merged workflow YAML as a completed setup. Configure and verify t
   - App-scoped Play Console invite for that service account (**View app information** + **Release apps to testing tracks** only; Production, Financial, and Account permissions off).
   - Workflow originating-run check using `.id` (not `.run_id`) and live `publish_artifact_internal` verification on GitHub Actions.
 - **Optional:**
+  - Single-command `build_and_publish_internal` operation (when explicitly requested by the owner): runs unit tests, lint, signed AAB build, `jarsigner` + fingerprint verification, saves the AAB/provenance artifact, and immediately publishes to `tracks: internal` in one manual `workflow_dispatch` run — still gated by the actor allowlist and `main`-only environment branch policy, with no push/PR triggers.
   - Immutable release Git tag created only after a successful Play edit commit.
   - Chrome DevTools MCP (`chrome-devtools-mcp@latest --autoConnect` on Node 20+) when automating Cloud/Play Console UI steps in Chrome.
 
