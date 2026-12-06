@@ -8,9 +8,18 @@ description: Diagnose Windows GUI apps that start invisibly from Google Antigrav
 Use this skill when a Windows GUI app launched by Google Antigravity runs without a visible window, regardless of the app's framework.
 
 - Compare the same launch from Antigravity and from File Explorer on the signed-in desktop. If both fail, investigate the app's startup error. A successful build or a running process alone does not verify a visible launch.
+- To confirm desktop isolation immediately, inspect the runner's desktop name via Win32 `GetProcessWindowStation` / `GetThreadDesktop` (`WinSta0\exebox-*` = isolated hidden desktop; `WinSta0\Default` = signed-in interactive desktop).
 - Antigravity's `run_command` has been reported to start child processes on isolated `WinSta0\exebox-*` desktops even with the terminal sandbox disabled. Request Review and Turbo are not reliable fixes, and the Antigravity CLI has also been affected. Check the [upstream Windows issue](https://github.com/google-antigravity/antigravity-cli/issues/1575) and retest on the installed version before treating the workaround as necessary.
-- While affected, use the app's executable or existing launcher from File Explorer. If the app needs a build-and-run step and the user wants a double-click launch, provide a `.cmd` launcher that sets the working directory, runs the project's verified build and launch commands, and keeps failure output visible. Use a project-relative location when the launcher belongs in the project.
+- While affected, check first whether a desktop-hosted MCP launcher tool (such as `windows-desktop-bridge`'s `launch_app` or a named launcher tool) is already available in Antigravity and use it with absolute paths and working directories instead of launching GUI apps via `run_command`.
+- Otherwise, use the app's executable or existing launcher from File Explorer. If the app needs a build-and-run step and the user wants a double-click launch, provide a `.cmd` launcher that sets the working directory, runs the project's verified build and launch commands, and keeps failure output visible. Use a project-relative location when the launcher belongs in the project.
 - Start the launcher from File Explorer on the interactive desktop. Report build verification separately from confirmation that a window actually appeared.
+
+## Watch out for stale background build daemons (Gradle, etc.)
+
+- Even when a launch is triggered on `WinSta0\Default` (via a desktop-hosted MCP bridge or File Explorer), build tools like Gradle (`gradlew.bat :desktopApp:run`) reuse any running `GradleDaemon` that matches the JVM version.
+- If that daemon was originally started earlier from Antigravity's `run_command` on an isolated `WinSta0\exebox-*` desktop, the reused daemon spawns the GUI app process onto that hidden `exebox` desktop and no window appears.
+- Before launching a Gradle GUI app through the desktop bridge, stop any stale `exebox` daemons (`gradlew.bat --stop` or terminating stale `GradleDaemon` processes) — or pass `--no-daemon` — so a fresh daemon and app process spawn directly on `WinSta0\Default`.
+- Allow ~20–30 seconds for a fresh Gradle daemon and JVM/UI cold start before assuming the launch failed, and verify the app process's parent chain leads back to the `WinSta0\Default` launcher.
 
 ## Let Antigravity trigger a visible launch
 
